@@ -37,7 +37,7 @@ request.plugins = @[plugin];
     NSLog(@"----%@",error);
 }];
 ```
-> 到此，小偷插件使用就算初步完成，是不是特别轻松简单
+> 到此，小偷插件使用就算初步完成，是不是特别轻松简单，so easy.
 
 -----
 
@@ -50,12 +50,12 @@ KJNetworkThiefPlugin * plugin = [[KJNetworkThiefPlugin alloc] init];
 plugin.kChangeRequest = ^(KJNetworkingRequest * _Nonnull request) {
     
     // 这里即可修改请求体，这里需要提醒一下
-    // 此处修改会影响后续网络请求，也就是说会改变你上面设置的 `request`
+    // 此处修改会影响后续网络请求，也就是说会改变你上面设置的`request`
     
 };
 ```
 
-> 其实一般情况下，我们不会去更改这个请求体，毕竟顺着一条线下来我们就已经设置是自己需要的请求体，当然这个也可以拿来做点骚操作，后面的慢慢讲，咱先一步一步的来
+> 其实一般情况下，我们不会去更改请求体，毕竟前面已设置请求体，当然这个也可以拿来做点骚操作，后面再慢慢讲，咱先一步一步来
 
 ### 获取插件数据
 
@@ -116,7 +116,7 @@ plugin.kChangeRequest = ^(KJNetworkingRequest * _Nonnull request) {
 > 我觉得还有更多骚操作，可以玩一下，待发现ing..
 
 ### 多插件时刻获取插件数据
-插件版网络就是有这样一个弊端，最终成功或者失败回调出来的数据都是最后一个插件处理之后的数据，那么如果我想拿到中间某个插件处理之后的数据，常规的方法就不行，于是就有了下面这种骚操作来满足这些无理取闹的需求
+插件版网络就是有这样一个弊端，最终成功或者失败回调出来的数据都是最后一个插件处理之后的数据，那么如果我想拿到中间某个插件处理之后的数据，常规的方法就不行，于是就诞生下面这种骚操作来满足这些无理取闹的需求
 
 ```
 KJNetworkCachePlugin * cache = [[KJNetworkCachePlugin alloc] init];
@@ -165,7 +165,35 @@ request.plugins = @[cache, afterCache, anslysis, afterAnslysis];
     request.plugins = @[plugin];
     
     [KJNetworkPluginManager HTTPPluginRequest:request success:^(KJNetworkingRequest * _Nonnull request, id  _Nonnull responseObject) {
-        NSLog(@"----%@",responseObject);
+        [expectation fulfill];
+    } failure:^(KJNetworkingRequest * _Nonnull request, NSError * _Nonnull error) {
+        XCTFail(@"%@", error.localizedDescription);
+    }];
+
+    [self waitForExpectationsWithTimeout:30 handler:nil];
+}
+
+// 测试修改域名
+- (void)testChangeIp{
+    
+    XCTestExpectation * expectation = [self expectationWithDescription:@"test change ip."];
+    
+    KJNetworkingRequest * request = [[KJNetworkingRequest alloc] init];
+    request.method = KJNetworkRequestMethodGET;
+    request.ip = @"https://www.xxx.com";
+    request.path = @"/j/app/radio/channels";
+    request.responseSerializer = KJResponseSerializerJSON;
+    
+    KJNetworkThiefPlugin * plugin = [[KJNetworkThiefPlugin alloc] init];
+    plugin.againRequest = YES;
+    plugin.kChangeRequest = ^(KJNetworkingRequest * _Nonnull request) {
+        if (request.opportunity == KJNetworkingRequestOpportunityFailure) {
+            request.ip = @"https://www.douban.com";
+        }
+    };
+    request.plugins = @[plugin];
+    
+    [KJNetworkPluginManager HTTPPluginRequest:request success:^(KJNetworkingRequest * _Nonnull request, id  _Nonnull responseObject) {
         [expectation fulfill];
     } failure:^(KJNetworkingRequest * _Nonnull request, NSError * _Nonnull error) {
         XCTFail(@"%@", error.localizedDescription);
